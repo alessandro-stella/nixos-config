@@ -172,7 +172,7 @@ let
 
   md2pdfCommand = ''
     md2pdf() {
-      local margin="2cm" fontsize="11pt" font="" out="" toc=0 open=0
+      local margin="2cm" fontsize="11pt" font="" out="" header="" footer="" toc=0 open=0
       local opt OPTIND=1
 
       _md2pdf_usage() {
@@ -183,17 +183,21 @@ let
           "  -m MARGIN    Page margin (default: 2cm)" \
           "  -s SIZE      Font size (default: 11pt)" \
           "  -f FONT      Main font (e.g. \"DejaVu Serif\")" \
+          "  -H TEXT      Header text (top-right)" \
+          "  -F TEXT      Footer text (bottom-left, use \"today\" for current date)" \
           "  -o FILE      Output PDF (default: <input>.pdf)" \
           "  -t           Add table of contents" \
           "  -O           Open the PDF after conversion" \
           "  -h           Show this help"
       }
 
-      while getopts "m:s:f:o:tOh" opt; do
+      while getopts "m:s:f:H:F:o:tOh" opt; do
         case $opt in
           m) margin="$OPTARG" ;;
           s) fontsize="$OPTARG" ;;
           f) font="$OPTARG" ;;
+          H) header="$OPTARG" ;;
+          F) footer="$OPTARG" ;;
           o) out="$OPTARG" ;;
           t) toc=1 ;;
           O) open=1 ;;
@@ -230,6 +234,24 @@ let
         -V 'header-includes=\let\oldlongtable\longtable\let\endoldlongtable\endlongtable\renewenvironment{longtable}{\rowcolors{2}{gray!10}{white}\oldlongtable}{\endoldlongtable}'
       )
 
+      if [ -n "$header" ] || [ -n "$footer" ]; then
+        [ "$footer" = "today" ] && footer='\today'
+        [ "$header" = "today" ] && header='\today'
+
+        args+=(
+          -V 'header-includes=\usepackage{fancyhdr}'
+          -V 'header-includes=\pagestyle{fancy}'
+          -V 'header-includes=\fancyhf{}'
+          -V "header-includes=\rhead{$header}"
+          -V "header-includes=\lfoot{$footer}"
+          -V 'header-includes=\rfoot{\thepage}'
+        )
+
+        if [ -z "$header" ]; then
+          args+=(-V 'header-includes=\renewcommand{\headrulewidth}{0pt}')
+        fi
+      fi
+
       gum log --structured --level info "Converting," from "$src" to "$out"
 
       if pandoc "$src" -o "$out" --pdf-engine=xelatex "''${args[@]}"; then
@@ -248,7 +270,7 @@ let
         gum log --structured --level error "Conversion failed," file "$src"
         return 1
       fi
-    } 
+    }
   '';
 in
 {
