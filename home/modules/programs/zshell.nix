@@ -250,6 +250,10 @@ let
         if [ -z "$header" ]; then
           args+=(-V 'header-includes=\renewcommand{\headrulewidth}{0pt}')
         fi
+
+        if [ -n "$footer" ]; then
+          args+=(-V 'header-includes=\renewcommand{\footrulewidth}{0.4pt}')
+        fi
       fi
 
       gum log --structured --level info "Converting," from "$src" to "$out"
