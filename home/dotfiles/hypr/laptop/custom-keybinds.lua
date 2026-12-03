@@ -22,3 +22,10 @@ hl.bind(
 
 -- F8: Toggle Wi-Fi
 hl.bind("XF86WLAN", hl.dsp.exec_cmd("rfkill toggle wlan"))
+
+-- Open apps
+hl.bind(
+	mainMod .. " + O",
+	hl.dsp.exec_cmd("brave-origin --password-store=basic --app=https://outlook.cloud.microsoft/mail/")
+)
+hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("brave-origin --password-store=basic --app=https://teams.microsoft.com/v2/"))
