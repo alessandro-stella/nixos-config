@@ -230,6 +230,7 @@ let
 
       args+=(
         -V 'header-includes=\usepackage[table]{xcolor}'
+        -V 'header-includes=\usepackage{longtable}'
         -V 'header-includes=\renewcommand{\arraystretch}{1.3}'
         -V 'header-includes=\let\oldlongtable\longtable\let\endoldlongtable\endlongtable\renewenvironment{longtable}{\rowcolors{2}{gray!10}{white}\oldlongtable}{\endoldlongtable}'
       )
