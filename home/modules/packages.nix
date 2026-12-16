@@ -37,6 +37,9 @@
     lm_sensors
     zenity
 
+    # For AI course
+    weka
+
     # Custom installations
     (pkgs.callPackage ./programs/marktext.nix { })
   ];

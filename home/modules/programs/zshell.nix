@@ -123,8 +123,28 @@ let
 
   nixosTestCommand = ''
     nix-test() {
+      local run_mode=0
+
+      case "$1" in
+        -r|--run)
+          run_mode=1
+          shift
+          ;;
+        -h|--help)
+          printf '%s\n' \
+            "Usage: nix-test [-r|--run] <pkg|flake> [more_pkgs... | -- app_args...]" \
+            "" \
+            "Examples:" \
+            "  nix-test cowsay lolcat" \
+            "  nix-test -r github:neondeex/atlas-filemanager" \
+            "  nix-test -r github:NixOS/nixpkgs/nixos-unstable#atlas-file-manager" \
+            "  nix-test -r cowsay -- 'Ciao!'"
+          return 0
+          ;;
+      esac
+
       if [ $# -eq 0 ]; then
-        gum log --structured --level error "No package specified," example "nix-test cowsay lolcat"
+        gum log --structured --level error "No package specified," example "nix-test -r github:neondeex/atlas-filemanager"
         return 1
       fi
 
@@ -133,25 +153,75 @@ let
         return 2
       fi
 
-      local packages=()
-      local invalid=()
-      local pkg
+      _nix_test_resolve() {
+        local t="$1"
+        if [[ "$t" == *#* ]]; then
+          if nix eval --raw "$t.name" >/dev/null 2>&1 || nix eval --raw "$t.pname" >/dev/null 2>&1; then
+            printf '%s\n' "$t"
+            return 0
+          fi
+        elif [[ "$t" == *[:/]* || "$t" == git+* ]]; then
+          if nix flake metadata "$t" >/dev/null 2>&1; then
+            printf '%s\n' "$t"
+            return 0
+          fi
+        else
+          if nix eval --raw "nixpkgs#$t.name" >/dev/null 2>&1; then
+            printf '%s\n' "nixpkgs#$t"
+            return 0
+          fi
+        fi
+        return 1
+      }
 
-      for pkg in "$@"; do
-        if [[ "$pkg" == -* ]]; then
-          gum log --structured --level error "Unsupported option," option "$pkg"
+      if [ "$run_mode" -eq 1 ]; then
+        local target="$1"
+        shift
+        [ "$1" = "--" ] && shift
+
+        if [[ "$target" == -* ]]; then
+          gum log --structured --level error "Unsupported option," option "$target"
           return 1
         fi
 
-        if nix eval --raw "nixpkgs#$pkg.name" >/dev/null 2>&1; then
-          packages+=("nixpkgs#$pkg")
+        local resolved
+        if ! resolved=$(_nix_test_resolve "$target"); then
+          gum log --structured --level error "Package or flake not found," target "$target"
+          return 3
+        fi
+
+        gum log --structured --level info "Running temporary package," target "$resolved"
+
+        NIXPKGS_ALLOW_UNFREE=1 NIXPKGS_ALLOW_INSECURE=1 nix run --impure "$resolved" -- "$@"
+        local exit_code=$?
+
+        if [ $exit_code -ne 0 ]; then
+          gum log --structured --level error "Application exited with an error," code "$exit_code"
+          return $exit_code
+        fi
+
+        gum log --level info "Application closed"
+        return 0
+      fi
+
+      local -a packages invalid
+      local target resolved
+
+      for target in "$@"; do
+        if [[ "$target" == -* ]]; then
+          gum log --structured --level error "Unsupported option," option "$target"
+          return 1
+        fi
+
+        if resolved=$(_nix_test_resolve "$target"); then
+          packages+=("$resolved")
         else
-          invalid+=("$pkg")
+          invalid+=("$target")
         fi
       done
 
       if [ ''${#invalid[@]} -gt 0 ]; then
-        gum log --structured --level error "Packages not found in nixpkgs," packages "''${invalid[*]}"
+        gum log --structured --level error "Packages or flakes not found," targets "''${invalid[*]}"
         return 3
       fi
 
@@ -169,7 +239,6 @@ let
       return 0
     }
   '';
-
   md2pdfCommand = ''
     md2pdf() {
       local margin="2cm" fontsize="11pt" font="" out="" header="" footer="" toc=0 open=0
