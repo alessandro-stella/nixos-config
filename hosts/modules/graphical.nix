@@ -103,6 +103,9 @@ in
       "gtk"
     ];
   };
+  # Change default file selector
+  environment.sessionVariables.QT_QPA_PLATFORMTHEME = "xdgdesktopportal";
+
   systemd.user.services.xdg-desktop-portal = {
     unitConfig = {
       Requires = [ "graphical-session.target" ];

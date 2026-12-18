@@ -40,7 +40,8 @@
     # For AI course
     weka
 
-    # Custom installations
-    (pkgs.callPackage ./programs/marktext.nix { })
+    # Test
+    kdePackages.ghostwriter
+
   ];
 }

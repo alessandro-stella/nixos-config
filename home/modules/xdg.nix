@@ -14,8 +14,6 @@
     "scripts".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/scripts";
     "foot".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/foot";
     "quickshell".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/quickshell";
-    "marktext/preferences.json".source =
-      config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/marktext/preferences.json";
 
     # Hyprland configuration
     "hypr/hyprland.lua".source =
@@ -27,4 +25,7 @@
     # System-specific modules
     "hypr/modules".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/hypr/${hostType}";
   };
+
+  xdg.dataFile."ghostwriter/themes/OneDark.json".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/ghostwriter/OneDark.json";
 }
