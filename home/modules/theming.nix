@@ -11,7 +11,7 @@
 
     package = pkgs.adwaita-icon-theme;
     name = "Adwaita";
-    size = 24;
+    size = 22;
   };
 
   # Dark theme

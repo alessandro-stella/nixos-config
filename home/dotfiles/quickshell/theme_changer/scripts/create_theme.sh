@@ -58,7 +58,7 @@ convert_to_rgba() {
     LC_NUMERIC=C printf "rgba(%d, %d, %d, %.2f)" "$r" "$g" "$b" "$alpha"
 }
 
-# Media per canale tra due colori #RRGGBB
+# Per-channel average of two #RRGGBB colors
 mix_hex() {
     local a="${1#\#}" b="${2#\#}"
     printf '#%02x%02x%02x' \
@@ -67,7 +67,7 @@ mix_hex() {
         $(( (16#${a:4:2} + 16#${b:4:2}) / 2 ))
 }
 
-# Mix pesato tra due colori #RRGGBB: t in per mille (0 -> a, 1000 -> b)
+# Weighted mix of two #RRGGBB colors: t is in per mille (0 -> a, 1000 -> b)
 mix_hex_ratio() {
     local a="${1#\#}" b="${2#\#}" t="$3"
     printf '#%02x%02x%02x' \
@@ -76,7 +76,7 @@ mix_hex_ratio() {
         $(( (16#${a:4:2} * (1000 - t) + 16#${b:4:2} * t + 500) / 1000 ))
 }
 
-# Aumenta la luminosita' (L in HSL) di un valore assoluto (es. 0.10 = +10 punti)
+# Increase lightness (L in HSL) by an absolute value (e.g. 0.10 = +10 points)
 lighten_hsl() {
     local hex="${1#\#}" delta="$2"
     LC_NUMERIC=C awk \
@@ -116,6 +116,58 @@ lighten_hsl() {
         }
         printf "#%02x%02x%02x", int(r * 255 + 0.5), int(g * 255 + 0.5), int(b * 255 + 0.5)
     }'
+}
+
+# Degrees of hue-rotate that bring the back of the folder icon to the hue of $1
+folder_hue_angle() {
+local theme svg base target d f dirs
+
+# 1. Active icon theme: ask dconf first, then fall back to the GTK settings file
+theme=""
+if command -v dconf >/dev/null; then
+    theme=$(dconf read /org/gnome/desktop/interface/icon-theme 2>/dev/null | tr -d "'" || true)
+fi
+if [[ -z "$theme" ]]; then
+    theme=$(sed -n 's/^gtk-icon-theme-name *= *//p' "$HOME/.config/gtk-4.0/settings.ini" 2>/dev/null || true)
+fi
+[[ -n "$theme" ]] || { log_warn "Icon theme not found" >&2; return 1; }
+
+# 2. Installed folder icon of that theme
+IFS=: read -ra dirs <<< "${XDG_DATA_DIRS:-/run/current-system/sw/share}"
+svg=""
+for d in "$HOME/.local/share" "/etc/profiles/per-user/${USER:-}/share" "${dirs[@]}"; do
+    f="$d/icons/$theme/scalable/places/folder.svg"
+    if [[ -r "$f" ]]; then svg="$f"; break; fi
+done
+[[ -n "$svg" ]] || { log_warn "folder.svg not found for theme $theme" >&2; return 1; }
+
+# 3. Color of the folder back: the first solid fill in the SVG
+base=$(grep -oiE 'fill="#[0-9a-f]{6}"' "$svg" | sed -n '1s/.*#\([0-9a-fA-F]*\)"/\1/p')
+[[ -n "$base" ]] || { log_warn "No solid color found in $svg" >&2; return 1; }
+target="${1#\#}"
+
+# 4. Try every angle with the GTK hue-rotate matrix and keep the closest hue
+awk \
+    -v R=$((16#${base:0:2})) -v G=$((16#${base:2:2})) -v B=$((16#${base:4:2})) \
+    -v r=$((16#${target:0:2})) -v g=$((16#${target:2:2})) -v b=$((16#${target:4:2})) '
+function clamp(x) { return x < 0 ? 0 : x > 255 ? 255 : x }
+function hue(R, G, B) { return atan2(sqrt(3) * (G - B), 2 * R - G - B) * 180 / 3.14159265 }
+BEGIN {
+    # A gray accent has no hue: leave the icons unchanged
+    if (r == g && g == b) { print 0; exit }
+    best = 999
+    for (d = 0; d < 360; d++) {
+        c = cos(d * 3.14159265 / 180); s = sin(d * 3.14159265 / 180)
+        x = clamp((.213+.787*c-.213*s)*R + (.715-.715*c-.715*s)*G + (.072-.072*c+.928*s)*B)
+        y = clamp((.213-.213*c+.143*s)*R + (.715+.285*c+.140*s)*G + (.072-.072*c-.283*s)*B)
+        z = clamp((.213-.213*c-.787*s)*R + (.715-.715*c+.715*s)*G + (.072+.928*c+.072*s)*B)
+        e = hue(x, y, z) - hue(r, g, b)
+        if (e < 0) e = -e
+        if (e > 180) e = 360 - e
+        if (e < best) { best = e; angle = d }
+    }
+    print angle
+}'
 }
 
 # ==============================================================================
@@ -222,7 +274,7 @@ if (( ${#COLORS[@]} < 8 )); then
     exit 1
 fi
 
-# Se la palette ha meno di 16 colori, i bright ripetono i colori normali
+# With fewer than 16 colors, bright colors repeat the normal ones
 if (( ${#COLORS[@]} < 16 )); then
     log_warn "Palette has ${#COLORS[@]} colors, bright colors will duplicate the normal ones"
     for i in {8..15}; do
@@ -250,7 +302,7 @@ CURRENT_THEME_DIR="$THEME_BASE_DIR/current_theme"
 WALLPAPER_BASENAME=$(basename "$WALLPAPER")
 WALLPAPER_NAME="${WALLPAPER_BASENAME%.*}"
 
-# Nome tema: --name se fornito, altrimenti il nome del wallpaper senza estensione
+# Theme name: --name if given, otherwise the wallpaper name without extension
 THEME_NAME="${THEME_NAME//\//_}"
 THEME_NAME="$(echo "$THEME_NAME" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
 if [[ -z "$THEME_NAME" || "$THEME_NAME" == "." || "$THEME_NAME" == ".." ]]; then
@@ -315,9 +367,9 @@ if [[ -f "$WAL_FOOT" ]]; then
     log_info "Copying colors-foot.ini from $WAL_FOOT..."
     cp "$WAL_FOOT" "$THEME_DIR/colors-foot.ini"
 
-    # Riapplica regular0-7 / bright0-7 dalla palette ricevuta: se i colori sono
-    # stati modificati nel widget le modifiche arrivano anche al terminale.
-    # Con palette non modificata i valori restano identici a quelli di wal.
+    # Reapply regular0-7 / bright0-7 from the received palette, so that colors
+    # edited in the widget also reach the terminal.
+    # With an unchanged palette the values stay identical to the wal ones.
     for i in {0..15}; do
         if (( i < 8 )); then
             key="regular$i"
@@ -365,13 +417,12 @@ EOF
 fi
 
 # ==============================================================================
-# Colori UI derivati dalla palette di wal (usati da swaync.css e Accents.qml)
+# UI colors derived from the wal palette (used by swaync.css and Accents.qml)
 # ==============================================================================
 
-# Colori UI derivati dalla palette di wal
 UI_BG="${COLORS[0]}"
 
-# colFg = colore del cursore di wal (special.cursor); fallback: color7
+# colFg = wal cursor color (special.cursor); fallback: color7
 UI_FG=""
 if [[ -f "$WAL_CACHE/colors.json" ]]; then
     UI_FG="$(jq -r '.special.cursor // empty' "$WAL_CACHE/colors.json" 2>/dev/null || true)"
@@ -383,8 +434,8 @@ fi
 
 UI_MUTED="$(mix_hex "$UI_BG" "$UI_FG")"
 UI_LIGHT_BG="$(lighten_hsl "$UI_BG" 0.10)"
-# Testo secondario (es. corpo delle notifiche): 77.7% tra sfondo e testo,
-# la stessa posizione sulla rampa usata per la barra
+# Secondary text (e.g. notification body): 77.7% between background and text,
+# the same position on the ramp used for the bar
 UI_FG_DIM="$(mix_hex_ratio "$UI_BG" "$UI_FG" 777)"
 
 # ==============================================================================
@@ -506,6 +557,26 @@ EOF
 log_success "Generated fan-accents.txt"
 
 # ==============================================================================
+# Generate gtk.css (folder color)
+# ==============================================================================
+
+log_info "Generating gtk.css..."
+
+# Keep the original icon colors (0 degrees) if the angle cannot be computed
+if ! FOLDER_ANGLE=$(folder_hue_angle "$ACCENT1"); then
+    log_warn "Using 0 degrees for the folder color"
+    FOLDER_ANGLE=0
+fi
+
+cat > "$THEME_DIR/gtk.css" << EOF
+.folder-icon {
+  filter: hue-rotate(${FOLDER_ANGLE}deg);
+}
+EOF
+
+log_success "Generated gtk.css"
+
+# ==============================================================================
 # Summary
 # ==============================================================================
 
@@ -522,6 +593,7 @@ echo "  ✓ Accents.qml"
 echo "  ✓ AccentsSDDM.qml"
 echo "  ✓ dynamic-border.lua"
 echo "  ✓ fan-accents.txt"
+echo "  ✓ gtk.css"
 
 # ==============================================================================
 # Apply theme (if --apply flag)

@@ -60,6 +60,7 @@ update_file "$THEME_DIR/theme.omp.json" "$CURRENT_THEME_DIR/theme.omp.json"
 update_file "$THEME_DIR/Accents.qml" "$CURRENT_THEME_DIR/Accents.qml"
 update_file "$THEME_DIR/dynamic-border.lua" "$CURRENT_THEME_DIR/dynamic-border.lua"
 update_file "$THEME_DIR/AccentsSDDM.qml" "$CURRENT_THEME_DIR/AccentsSDDM.qml"
+update_file "$THEME_DIR/gtk.css" "$CURRENT_THEME_DIR/gtk.css"
 
 echo "$THEME_NAME" > "$CURRENT_THEME_DIR/name"
 log_success "Current theme name saved in $CURRENT_THEME_DIR/name"
@@ -106,6 +107,9 @@ log_info "Reloading swaync..."
 if command -v swaync-client &> /dev/null; then
     ( sleep 0.5; swaync-client -rs ) >/dev/null 2>&1
 fi
+
+log_info "Reloading nautilus..."
+    ( sleep 0.5; nautilus -q ) >/dev/null 2>&1
 
 if command -v openrgb &> /dev/null; then
     log_info "Reading accent colors for OpenRGB..."

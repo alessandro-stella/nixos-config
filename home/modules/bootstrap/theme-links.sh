@@ -28,6 +28,7 @@ declare -A links=(
   ["$HOME/.config/swaync/style.css"]="swaync.css"
   ["$HOME/.config/hypr/modules/dynamic-border.lua"]="dynamic-border.lua"
   ["$HOME/.config/foot/colors-foot.ini"]="colors-foot.ini"
+  ["$HOME/.config/gtk-4.0/gtk.css"]="gtk.css"
 )
 
 for target in "${!links[@]}"; do
