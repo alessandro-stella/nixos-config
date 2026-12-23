@@ -10,6 +10,6 @@ let
 in
 {
   xdg.desktopEntries = {
-    WhatsApp = makeWebApp "WhatsApp Web" "https://web.whatsapp.com/" icons.whatsapp;
+    WhatsApp = makeWebApp "WhatsApp" "https://web.whatsapp.com/" icons.whatsapp;
   };
 }

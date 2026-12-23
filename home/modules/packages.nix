@@ -9,6 +9,7 @@
     bruno
     brave-origin
     qsynth
+    kdePackages.ghostwriter
 
     # Tool CLI
     btop
@@ -36,12 +37,5 @@
     quickshell
     lm_sensors
     zenity
-
-    # For AI course
-    weka
-
-    # Test
-    kdePackages.ghostwriter
-
   ];
 }

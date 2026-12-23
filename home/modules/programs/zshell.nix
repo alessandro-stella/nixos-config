@@ -368,6 +368,11 @@ in
       export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"
       export EDITOR="nvim"
 
+      # Python compatibility
+      export NIX_LD_LIBRARY_PATH="''${NIX_LD_LIBRARY_PATH:-/run/current-system/sw/share/nix-ld/lib}"
+      export LD_LIBRARY_PATH="''${LD_LIBRARY_PATH:+''${LD_LIBRARY_PATH}:}/run/current-system/sw/share/nix-ld/lib"
+      typeset -U NIX_LD_LIBRARY_PATH LD_LIBRARY_PATH
+
       # Binding for Ctrl + Arrow keys
       bindkey '^[[1;5D' backward-word
       bindkey '^[[1;5C' forward-word

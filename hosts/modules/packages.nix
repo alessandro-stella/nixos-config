@@ -18,13 +18,20 @@
     fzf
     ntfs3g
     python3
+    uv
     networkmanagerapplet
     gsettings-desktop-schemas
     cargo
     rustc
   ];
 
-  programs.nix-ld.enable = true;
+  programs.nix-ld = {
+    enable = true;
+    libraries = with pkgs; [
+      stdenv.cc.cc.lib
+      zlib
+    ];
+  };
 
   programs.java = {
     enable = true;
